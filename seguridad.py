@@ -6,26 +6,37 @@ EXTENSIONES_PERMITIDAS = {"jpg", "jpeg", "PNG", "pdf"}
 MIME_PERMITIDOS = {"image/jpeg", "image/png", "Application/PDF"}
 
 
-def validar_dni(dni: str) -> bool:
-  Regreso Bool(re.fullmatch(r"\d{7,8}", dni.strip()))
+def validar_texto_basico(texto, minimo=2):
+  # Verifica que no esté vacío ni sea demasiado corto
+  limpio = texto.strip()
+  si len(limpio) < minimo:
+    Regreso Falso
+  Regreso Cierto
 
 
-def validar_telefono(tel: str) -> bool:
-  limpio = re.sub(r"[\s\-\+\(\)]", "", tel)
-  Regreso Bool(re.fullmatch(r"\d{8,15}", limpio))
+Def validar_dni(DNI):
+  # Solo números, entre 7 y 8 dígitos
+  limpio = dni.strip()
+  Regreso Bool(re.fullmatch(r"\d{7,8}", limpio))
 
 
-def validar_comprobante(uploaded_file) -> tuple[bool, str, bytes | Ninguno, str]:
+def validar_telefono(teléfono):
+  # Permite números, espacios, +, - y paréntesis
+  limpio = re.sub(r"[\s\-\+\(\)]", "", teléfono) Regreso Bool(re.fullmatch(r"\d{8,15}", limpio))
+
+
+Def validar_comprobante(uploaded_file):
+  # 1. Verifica que haya archivo
   si uploaded_file es Ninguno:
-    Regreso Falso, "Falta adjuntar el comprobante.", Ninguno, ""
+    Regreso Falso, "Falta adjuntar el comprobante de pago.", Ninguno, ""
 
-  # 1. Validar tamaño máximo
-  data = uploaded_file.getvalue()
+  # 2. Verifica tamaño máximo (5 MB)
+  datos = uploaded_file.getvalue()
   si len(datos) > MAX_MB * 1024 * 1024:
     Regreso Falso, f"El archivo supera el máximo de {MAX_MB} MB.", Ninguno, ""
 
-  # 2. Validar tipo real por bytes internos (no por el nombre)
-  kind = filetype.guess(data)
+  # 3. Verifica el tipo REAL leyendo los bytes internos (evita virus renombrados a .jpg)
+  kind = filetype.guess(datos)
   si (
  amable es Ninguno
       o kind.extension no en EXTENSIONES_PERMITIDAS
@@ -38,6 +49,6 @@ def validar_comprobante(uploaded_file) -> tuple[bool, str, bytes | Ninguno, str]
         "",
     )
 
-  # 3. Renombrar con UUID para evitar inyección de rutas o sobrescrituras
+  # 4. Renombra el archivo con un código aleatorio para seguridad
   nombre_seguro = f"{uuid.uuid4().Hex}. {kind.extension}"
   Regreso Cierto, "OK", datos, nombre_seguro
