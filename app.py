@@ -205,3 +205,192 @@ def mostrar_inscripcion():
       nombres_activos.append(st.session_state.cat_nombres[i])
 
   # Selector de categoría fuera del form para que la descripción se actualice al instante
+  cat_elegida_nombre = st.selectbox("Categoría a inscribirse", nombres_activos)
+  indice_real = indices_activos[nombres_activos.index(cat_elegida_nombre)]
+
+  # Pequeña descripción guía para el piloto
+  st.info(
+      f"**Descripción de {cat_elegida_nombre}:**\n\n"
+      f"{st.session_state.cat_descripciones[indice_real]}"
+  )
+
+  with st.form("form_inscripcion", clear_on_submit=True):
+    nombre = st.text_input("Nombre y Apellido")
+    dni = st.text_input("DNI (sin puntos)")
+    telefono = st.text_input("Teléfono / WhatsApp")
+    provincia = st.text_input("Provincia", value="Catamarca")
+    localidad = st.text_input("Localidad")
+    fecha_nac = st.date_input(
+        "Fecha de nacimiento",
+        min_value=date(1940, 1, 1),
+        max_value=date.today(),
+    )
+    comprobante = st.file_uploader(
+        "Adjuntar comprobante de pago (opcional - JPG, PNG o PDF - máx 5 MB)",
+        type=["jpg", "jpeg", "png", "pdf"],
+    )
+
+    enviar = st.form_submit_button("Enviar Inscripción")
+
+  if enviar:
+    errores = []
+
+    if not validar_texto_basico(nombre, 3):
+      errores.append("Ingresá un nombre y apellido válidos.")
+    if not validar_dni(dni):
+      errores.append("El DNI debe tener 7 u 8 números, sin puntos.")
+    if not validar_telefono(telefono):
+      errores.append("El teléfono ingresado no es válido.")
+    if not validar_texto_basico(provincia, 2) or not validar_texto_basico(
+        localidad, 2
+    ):
+      errores.append("Completá provincia y localidad.")
+
+    # Validar regla de edad de la categoría elegida
+    ok_cat, msg_cat = validar_regla_categoria(indice_real, fecha_nac)
+    if not ok_cat:
+      errores.append(msg_cat)
+
+    # Comprobante opcional: si subió archivo, lo validamos por bytes reales
+    datos_arch = None
+    nombre_seguro = "Sin comprobante"
+    estado_pago = "Pendiente de pago"
+
+    if comprobante is not None:
+      ok_arch, msg_arch, datos_arch, nombre_seguro = validar_comprobante(
+          comprobante
+      )
+      if not ok_arch:
+        errores.append(msg_arch)
+      else:
+        estado_pago = "Comprobante enviado"
+
+    if len(errores) > 0:
+      for e in errores:
+        st.error(e)
+    else:
+      # Solo guardamos el archivo si el piloto adjuntó uno
+      if datos_arch is not None:
+        ruta_guardado = os.path.join(CARPETA_COMPROBANTES, nombre_seguro)
+        with open(ruta_guardado, "wb") as f:
+          f.write(datos_arch)
+
+      # Guardamos en las listas paralelas
+      st.session_state.insc_nombre.append(nombre.strip())
+      st.session_state.insc_dni.append(dni.strip())
+      st.session_state.insc_tel.append(telefono.strip())
+      st.session_state.insc_prov.append(provincia.strip())
+      st.session_state.insc_loc.append(localidad.strip())
+      st.session_state.insc_nac.append(str(fecha_nac))
+      st.session_state.insc_cat.append(cat_elegida_nombre)
+      st.session_state.insc_archivo.append(nombre_seguro)
+      st.session_state.insc_estado_pago.append(estado_pago)
+
+      if estado_pago == "Pendiente de pago":
+        st.success(
+            f"¡Inscripción registrada en {cat_elegida_nombre}! Quedó como"
+            " **Pendiente de pago**."
+        )
+      else:
+        st.success(
+            f"¡Inscripción registrada en {cat_elegida_nombre} con comprobante"
+            " enviado!"
+        )
+
+
+# ---------------------------------------------------------
+# PANTALLA 2: PANEL PRIVADO (SOLO ADMINISTRADOR)
+# ---------------------------------------------------------
+def mostrar_panel_privado():
+  st.title("🔒 Panel Privado de Administración")
+
+  if "admin_logueado" not in st.session_state:
+    st.session_state.admin_logueado = False
+
+  if not st.session_state.admin_logueado:
+    clave = st.text_input("Contraseña de acceso", type="password")
+    if st.button("Ingresar"):
+      hash_ingresado = hashlib.sha256(clave.encode()).hexdigest()
+      if hash_ingresado == ADMIN_HASH:
+        st.session_state.admin_logueado = True
+        st.rerun()
+      else:
+        st.error("Contraseña incorrecta.")
+    return
+
+  if st.button("Cerrar sesión"):
+    st.session_state.admin_logueado = False
+    st.rerun()
+
+  tab1, tab2 = st.tabs(["Editar Reglas de Categorías", "Ver Inscriptos"])
+
+  with tab1:
+    st.subheader("Modificar categoría existente")
+    indice = st.selectbox(
+        "Seleccioná la categoría",
+        range(len(st.session_state.cat_nombres)),
+        format_func=lambda i: st.session_state.cat_nombres[i],
+    )
+
+    nuevo_min = st.number_input(
+        "Edad mínima (año calendario, 0 = sin límite)",
+        0,
+        99,
+        st.session_state.cat_edad_min[indice],
+    )
+    nuevo_max = st.number_input(
+        "Edad máxima (año calendario, 99 = sin límite)",
+        0,
+        99,
+        st.session_state.cat_edad_max[indice],
+    )
+    nueva_desc = st.text_area(
+        "Descripción guía para el piloto",
+        st.session_state.cat_descripciones[indice],
+    )
+    activa = st.checkbox(
+        "Categoría visible/activa", st.session_state.cat_activas[indice]
+    )
+
+    if st.button("Guardar cambios"):
+      st.session_state.cat_edad_min[indice] = nuevo_min
+      st.session_state.cat_edad_max[indice] = nuevo_max
+      st.session_state.cat_descripciones[indice] = nueva_desc
+      st.session_state.cat_activas[indice] = activa
+      st.success("Reglas actualizadas correctamente.")
+
+  with tab2:
+    st.subheader("Pilotos inscriptos")
+    total = len(st.session_state.insc_nombre)
+    if total == 0:
+      st.write("Todavía no hay inscripciones cargadas.")
+    else:
+      for i in range(total):
+        estado = st.session_state.insc_estado_pago[i]
+        st.write(
+            f"**{i + 1}. {st.session_state.insc_nombre[i]}** | "
+            f"DNI: {st.session_state.insc_dni[i]} | "
+            f"Cat: {st.session_state.insc_cat[i]} | "
+            f"Estado: **{estado}** | "
+            f"Tel: {st.session_state.insc_tel[i]} | "
+            f"{st.session_state.insc_loc[i]}, {st.session_state.insc_prov[i]}"
+        )
+
+
+# ---------------------------------------------------------
+# MENÚ PRINCIPAL
+# ---------------------------------------------------------
+def principal():
+  st.set_page_config(page_title="Inscripciones Enduro", page_icon="🏍️")
+  inicializar_datos()
+
+  opcion = st.sidebar.radio(
+      "Menú", ["Formulario de Inscripción", "Panel Privado (Admin)"]
+  )
+  if opcion == "Formulario de Inscripción":
+    mostrar_inscripcion()
+  else:
+    mostrar_panel_privado()
+
+
+principal()
