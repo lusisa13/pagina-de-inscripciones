@@ -1,54 +1,56 @@
-Importación re
-Importación UUID Importación tipo de archivo # instalar en requirements.txt
+import re
+import uuid
+import filetype  # instalar en requirements.txt
 
 MAX_MB = 5
-EXTENSIONES_PERMITIDAS = {"jpg", "jpeg", "PNG", "pdf"}
-MIME_PERMITIDOS = {"image/jpeg", "image/png", "Application/PDF"}
+EXTENSIONES_PERMITIDAS = {"jpg", "jpeg", "png", "pdf"}
+MIME_PERMITIDOS = {"image/jpeg", "image/png", "application/pdf"}
 
 
 def validar_texto_basico(texto, minimo=2):
   # Verifica que no esté vacío ni sea demasiado corto
   limpio = texto.strip()
-  si len(limpio) < minimo:
-    Regreso Falso
-  Regreso Cierto
+  if len(limpio) < minimo:
+    return False
+  return True
 
 
-Def validar_dni(DNI):
+def validar_dni(dni):
   # Solo números, entre 7 y 8 dígitos
   limpio = dni.strip()
-  Regreso Bool(re.fullmatch(r"\d{7,8}", limpio))
+  return bool(re.fullmatch(r"\d{7,8}", limpio))
 
 
-def validar_telefono(teléfono):
+def validar_telefono(telefono):
   # Permite números, espacios, +, - y paréntesis
-  limpio = re.sub(r"[\s\-\+\(\)]", "", teléfono) Regreso Bool(re.fullmatch(r"\d{8,15}", limpio))
+  limpio = re.sub(r"[\s\-\+\(\)]", "", telefono)
+  return bool(re.fullmatch(r"\d{8,15}", limpio))
 
 
-Def validar_comprobante(uploaded_file):
+def validar_comprobante(uploaded_file):
   # 1. Verifica que haya archivo
-  si uploaded_file es Ninguno:
-    Regreso Falso, "Falta adjuntar el comprobante de pago.", Ninguno, ""
+  if uploaded_file is None:
+    return False, "Falta adjuntar el comprobante de pago.", None, ""
 
   # 2. Verifica tamaño máximo (5 MB)
   datos = uploaded_file.getvalue()
-  si len(datos) > MAX_MB * 1024 * 1024:
-    Regreso Falso, f"El archivo supera el máximo de {MAX_MB} MB.", Ninguno, ""
+  if len(datos) > MAX_MB * 1024 * 1024:
+    return False, f"El archivo supera el máximo de {MAX_MB} MB.", None, ""
 
   # 3. Verifica el tipo REAL leyendo los bytes internos (evita virus renombrados a .jpg)
   kind = filetype.guess(datos)
-  si (
- amable es Ninguno
-      o kind.extension no en EXTENSIONES_PERMITIDAS
-      o kind.mime no en MIME_PERMITIDOS
+  if (
+      kind is None
+      or kind.extension not in EXTENSIONES_PERMITIDAS
+      or kind.mime not in MIME_PERMITIDOS
   ):
-    Regreso (
-        Falso,
+    return (
+        False,
         "Formato no válido. Solo se permiten JPG, PNG o PDF reales.",
-        Ninguno,
+        None,
         "",
     )
 
   # 4. Renombra el archivo con un código aleatorio para seguridad
-  nombre_seguro = f"{uuid.uuid4().Hex}. {kind.extension}"
-  Regreso Cierto, "OK", datos, nombre_seguro
+  nombre_seguro = f"{uuid.uuid4().hex}.{kind.extension}"
+  return True, "OK", datos, nombre_seguro
