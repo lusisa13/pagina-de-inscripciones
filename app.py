@@ -14,7 +14,7 @@ from seguridad import (
 # ---------------------------------------------------------
 # Contraseña de prueba por defecto: enduro2026
 HASH_POR_DEFECTO = hashlib.sha256("enduro2026".encode()).hexdigest()
-ADMIN_HASH = st.secrets.get("ADMIN_PASSWORD_HASH", HASH_POR_DEFECTO)
+ADMIN_HASH = HASH_POR_DEFECTO
 
 CARPETA_COMPROBANTES = "comprobantes_privados"
 os.makedirs(CARPETA_COMPROBANTES, exist_ok=True)
